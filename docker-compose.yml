@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    container_name: vibe_reviewer_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app  # <-- Добавьте эту строку. Она свяжет вашу папку с папкой в контейнере
+    env_file:
+      - .env
+    environment:
+      - PYTHONPATH=/app
+    restart: always

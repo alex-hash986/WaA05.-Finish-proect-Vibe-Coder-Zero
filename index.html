@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>ИИ-рецензент ТЗ</title>
+    <style>
+        :root { --primary: #4a90e2; --dark: #2c3e50; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; padding: 20px; color: var(--dark); }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        nav { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        nav button { padding: 10px 15px; border: none; background: none; cursor: pointer; font-weight: bold; color: #666; }
+        nav button.active { background: var(--primary); color: white; border-radius: 5px; }
+        .section { display: none; }
+        .section.active { display: block; }
+        .form-group { margin-bottom: 15px; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        textarea { height: 120px; }
+        button.btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        .report-card { background: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 5px solid var(--primary); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <nav>
+        <button onclick="showSection('create')" id="nav-create" class="active">1. Создать</button>
+        <button onclick="showSection('list')" id="nav-list">2. Список</button>
+        <button onclick="showSection('audit')" id="nav-audit">3. Аудит</button>
+    </nav>
+
+    <div id="section-create" class="section active">
+        <h2>Новое ТЗ</h2>
+        <div class="form-group"><input type="text" id="doc-title" placeholder="Заголовок"></div>
+        <div class="form-group"><textarea id="doc-text" placeholder="Текст"></textarea></div>
+        <button class="btn" onclick="createDoc()">Анализировать</button>
+    </div>
+
+    <div id="section-list" class="section">
+        <h2>Рецензии</h2>
+        <table>
+            <thead><tr><th>ID</th><th>Статус</th><th>Действие</th></tr></thead>
+            <tbody id="reviews-body"></tbody>
+        </table>
+    </div>
+
+    <div id="section-view" class="section">
+        <button onclick="showSection('list')">← Назад</button>
+        <div id="view-content" style="margin-top:20px;"></div>
+    </div>
+
+    <div id="section-audit" class="section">
+        <h2>Аудит</h2>
+        <table id="audit-table">
+            <thead><tr><th>Действие</th><th>Статус</th><th>Время</th></tr></thead>
+            <tbody id="audit-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function showSection(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById('section-' + id).classList.add('active');
+        document.getElementById('nav-' + id).classList.add('active');
+        if(id === 'list') loadList();
+        if(id === 'audit') loadAudit();
+    }
+
+    async function createDoc() {
+        const title = document.getElementById('doc-title').value;
+        const text = document.getElementById('doc-text').value;
+        await fetch('/documents', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, text})
+        });
+        alert("Готово");
+        showSection('list');
+    }
+
+    async function loadList() {
+        const r = await fetch('/reviews');
+        const data = await r.json();
+        document.getElementById('reviews-body').innerHTML = data.map(item => `
+            <tr>
+                <td>${item.id}</td>
+                <td>${item.needs_review ? '⚠️ Проверка' : '✅ ОК'}</td>
+                <td><button onclick="viewItem(${item.id})">Открыть</button></td>
+            </tr>
+        `).join('');
+    }
+
+    async function viewItem(id) {
+        const r = await fetch('/reviews/' + id);
+        const data = await r.json();
+        const json = data.review_json;
+        document.getElementById('view-content').innerHTML = `
+            <div class="report-card">
+                <h3>Резюме</h3><p>${json.summary}</p>
+                <h3>Риски</h3><ul>${json.risks.map(r => `<li>[${r.severity}] ${r.description}</li>`).join('')}</ul>
+                <h3>Критерии</h3><ul>${json.acceptance_criteria.map(c => `<li>${c}</li>`).join('')}</ul>
+            </div>
+        `;
+        showSection('view');
+    }
+
+    async function loadAudit() {
+        const r = await fetch('/audit');
+        const data = await r.json();
+        document.getElementById('audit-body').innerHTML = data.map(a => `
+            <tr><td>${a.action}</td><td>${a.status}</td><td>${a.duration_ms} мс</td></tr>
+        `).join('');
+    }
+</script>
+</body>
+</html>
